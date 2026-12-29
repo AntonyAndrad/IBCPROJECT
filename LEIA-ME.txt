@@ -1,0 +1,12 @@
+COMO COLOCAR O SITE NO AR
+
+1. Crie um projeto grátis em supabase.com.
+2. No SQL Editor, cole o conteúdo de banco.sql e clique em Run.
+3. IMPORTANTE: em Authentication, nas opções de cadastro, desligue "Allow new users to sign up".
+   Sem isso, qualquer pessoa pode criar uma conta e publicar.
+4. Em Authentication > Users, adicione o e-mail e a senha de quem vai publicar.
+5. Em Project Settings > API, copie a URL e a chave anon/publishable para o config.js.
+6. Publique a pasta inteira em um serviço como Netlify ou Vercel.
+
+index.html = página de todos
+admin.html = painel com login

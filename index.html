@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Igreja Batista do Centenário</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="info.js"></script>
+</head>
+<body>
+<header class="fixo"><a href="index.html" class="marca"><img src="logo.svg" alt="">Igreja Batista do Centenário</a><nav id="menu"></nav><a href="admin.html" class="entrar">Entrar</a></header>
+<section class="topo">
+  <div><img src="logo.svg" alt="Logo da Igreja Batista do Centenário"><h1>Igreja Batista do Centenário</h1><blockquote>“Alegrei-me quando me disseram: Vamos à casa do Senhor.”<br><cite>Salmos 122:1</cite></blockquote><p>Reveja os cultos, as retrospectivas e baixe as nossas artes.</p><a class="botao" href="#conteudo">Ver fotos</a></div>
+  <div class="carrossel">
+    <div id="trilho"></div>
+    <button id="ant" aria-label="Foto anterior">‹</button><button id="prox" aria-label="Próxima foto">›</button>
+  </div>
+</section>
+<section id="atalhos"></section>
+<main id="conteudo"><h2 id="titulo"></h2><p id="aviso">Carregando…</p><div class="grade" id="grade"></div></main>
+<dialog id="visor"><img id="grande" alt=""><p><a id="baixar" class="botao">Baixar</a> <button class="botao" onclick="visor.close()">Fechar</button></p></dialog>
+<section id="info"><h2>Venha nos visitar</h2><dl id="dados"></dl></section>
+<footer>
+  <div><img src="logo.svg" alt=""><strong>Igreja Batista do Centenário</strong></div>
+  <p>“Alegrei-me quando me disseram: Vamos à casa do Senhor.”<br>Salmos 122:1</p>
+  <div><a href="#conteudo">Fotos</a><a href="#info">Visite-nos</a><a href="#">Voltar ao topo</a></div>
+</footer>
+<script>
+let posts = [];
+function abrirAlbum(tipo, fotos) {
+  const voltar = document.createElement("button");
+  voltar.className = "botao voltar"; voltar.textContent = "Voltar aos álbuns";
+  voltar.onclick = () => mostrar(tipo);
+  titulo.textContent = fotos[0].titulo;
+  grade.replaceChildren(voltar, ...fotos.map(p => {
+    const f = cartao(p);
+    f.querySelector("a").onclick = e => {
+      e.preventDefault();
+      grande.src = urlDe(p.caminho); grande.alt = p.titulo; baixar.href = linkDe(p.caminho); baixar.download = p.titulo;
+      visor.showModal();
+    };
+    return f;
+  }));
+  conteudo.scrollIntoView({ behavior: "smooth" });
+}
+function mostrar(tipo) {
+  titulo.textContent = TIPOS[tipo];
+  const lista = posts.filter(p => p.tipo === tipo);
+  // Álbuns: junta as fotos que têm o mesmo título e a mesma data.
+  const albuns = new Map();
+  for (const p of lista) {
+    const chave = p.data + "|" + p.titulo;
+    albuns.set(chave, [...(albuns.get(chave) || []), p]);
+  }
+  grade.replaceChildren(...[...albuns.values()].map(fotos => {
+    const f = cartao(fotos[0]);
+    f.querySelector("figcaption").append(" · " + fotos.length + (fotos.length > 1 ? " fotos" : " foto"));
+    f.querySelector("a").onclick = e => { e.preventDefault(); abrirAlbum(tipo, fotos); };
+    return f;
+  }));
+  aviso.textContent = lista.length ? "" : "Ainda não há publicações aqui. Volte em breve!";
+  [...menu.children].forEach(b => b.classList.toggle("ativo", b.dataset.tipo === tipo));
+}
+for (const [tipo, nome] of Object.entries(TIPOS)) {
+  const b = document.createElement("button");
+  b.textContent = nome; b.dataset.tipo = tipo;
+  b.onclick = () => { mostrar(tipo); conteudo.scrollIntoView({ behavior: "smooth" }); };
+  menu.append(b);
+}
+
+const VERSOS = ["Servi ao Senhor com alegria. (Salmos 100:2)", "Quão bom é que os irmãos vivam em união. (Salmos 133:1)"];
+// Carrossel: passa sozinho a cada 4s e também dá para arrastar com o dedo.
+function montarCarrossel() {
+  const fotos = posts.filter(p => p.tipo !== "arte").slice(0, 8);
+  const slides = (fotos.length ? fotos : VERSOS).map((p, i) => {
+    const d = document.createElement("div");
+    d.className = "slide";
+    const t = document.createElement("span");
+    if (p.caminho) {
+      const img = document.createElement("img");
+      img.src = urlDe(p.caminho); img.alt = p.titulo; d.append(img); t.textContent = p.titulo;
+    } else { t.textContent = p; d.classList.add("verso"); }
+    d.append(t); return d;
+  });
+  trilho.replaceChildren(...slides);
+}
+function passar(passo) {
+  const n = trilho.children.length, w = trilho.clientWidth;
+  if (!n) return;
+  const i = (Math.round(trilho.scrollLeft / w) + passo + n) % n;
+  trilho.scrollTo({ left: i * w, behavior: "smooth" });
+}
+ant.onclick = () => passar(-1);
+prox.onclick = () => passar(1);
+const caixa = document.querySelector(".carrossel");
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+  setInterval(() => { if (!caixa.matches(":hover, :focus-within") && !visor.open) passar(1); }, 4000);
+
+const ICONES = { culto: "M12 3v18M6 9h12", mes: "M4 6h16v15H4zM4 10h16M8 3v5M16 3v5", ano: "M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 17l-5.4 2.8 1.1-6.1-4.5-4.3 6.1-.8z", arte: "M3 5h18v14H3zM3 17l6-6 5 5 3-3 4 4M16 9h.01" };
+const DESCRICOES = { culto: "Reviva cada celebração", mes: "O que vivemos no mês", ano: "Um ano de histórias", arte: "Baixe nossas artes" };
+for (const [tipo, nome] of Object.entries(TIPOS)) {
+  const b = document.createElement("button"), t = document.createElement("strong"), d = document.createElement("span");
+  t.textContent = nome; d.textContent = DESCRICOES[tipo];
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONES[tipo] + '"/></svg>';
+  b.append(t, d);
+  b.onclick = () => { mostrar(tipo); conteudo.scrollIntoView({ behavior: "smooth" }); };
+  atalhos.append(b);
+}
+for (const [nome, valor] of Object.entries(INFO)) {
+  const d = document.createElement("div"), t = document.createElement("dt"), v = document.createElement("dd");
+  t.textContent = nome; v.textContent = valor || "Em breve"; d.append(t, v); dados.append(d);
+}
+buscarPosts().then(d => { posts = d; montarCarrossel(); mostrar("culto"); })
+  .catch(() => aviso.textContent = "Não foi possível carregar. Atualize a página.");
+</script>
+</body></html>

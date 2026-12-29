@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel - Igreja Batista do Centenário</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+</head>
+<body>
+<header><a href="index.html" class="marca"><img src="logo.svg" alt="">Igreja Batista do Centenário</a><a href="index.html" class="entrar">Ver o site</a><nav><button id="sair" hidden>Sair</button></nav></header>
+<main>
+<p id="aviso" role="status"></p>
+<form class="caixa" id="login">
+  <h2>Entrar no painel</h2>
+  <label>E-mail<input type="email" id="email" required></label>
+  <label>Senha<input type="password" id="senha" required></label>
+  <button class="botao">Entrar</button>
+</form>
+<section id="painel" hidden>
+  <form class="caixa" id="novo">
+    <h2>Nova publicação</h2>
+    <label>Onde publicar<select id="tipo"></select></label>
+    <label>Título do álbum (use o mesmo título e data para juntar as fotos)<input id="nome" required></label>
+    <label>Data<input type="date" id="data" required></label>
+    <label id="solta">Arraste as fotos aqui ou clique para escolher<input type="file" id="arquivos" accept="image/*" multiple required></label>
+    <div id="miniaturas"></div>
+    <button class="botao" id="enviar">Publicar</button>
+  </form>
+  <h2>Publicados</h2><label>Mostrar<select id="filtro"><option value="">Tudo</option></select></label><div class="grade" id="grade"></div>
+</section>
+</main>
+<script>
+for (const [v, t] of Object.entries(TIPOS)) { tipo.add(new Option(t, v)); filtro.add(new Option(t, v)); }
+const hoje = () => new Date().toLocaleDateString("sv-SE");
+data.value = hoje();
+filtro.onchange = () => listar();
+function previas() {
+  miniaturas.replaceChildren(...[...arquivos.files].map(f => {
+    const i = document.createElement("img"); i.src = URL.createObjectURL(f); i.alt = f.name; return i;
+  }));
+  enviar.textContent = arquivos.files.length ? "Publicar " + arquivos.files.length + " imagem(ns)" : "Publicar";
+}
+arquivos.onchange = previas;
+solta.ondragover = e => e.preventDefault();
+solta.ondrop = e => { e.preventDefault(); arquivos.files = e.dataTransfer.files; previas(); };
+if (LOCAL) { for (const el of [email, senha]) { el.required = false; el.parentElement.hidden = true; } }
+function abrir(logado) {
+  login.hidden = logado; painel.hidden = !logado; sair.hidden = !logado;
+  if (logado) listar();
+}
+async function listar() {
+  const posts = (await buscarPosts()).filter(p => !filtro.value || p.tipo === filtro.value);
+  grade.replaceChildren(...posts.map(p => {
+    const f = cartao(p), b = document.createElement("button");
+    b.className = "botao"; b.textContent = "Apagar";
+    b.onclick = async () => {
+      if (b.textContent === "Apagar") { b.textContent = "Clique de novo para apagar"; return; }
+      const r = await db.from("posts").delete().eq("id", p.id);
+      if (r.error) { aviso.textContent = "Não foi possível apagar."; return; }
+      await db.storage.from("midia").remove([p.caminho]);
+      listar();
+    };
+    f.querySelector("figcaption").append(" · " + TIPOS[p.tipo]);
+    f.append(b); return f;
+  }));
+}
+// Diminui fotos grandes antes de enviar. Artes e logos vão no tamanho original.
+async function reduzir(arq) {
+  if (tipo.value === "arte") return arq;
+  const img = await createImageBitmap(arq);
+  const escala = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * escala); c.height = Math.round(img.height * escala);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  const blob = await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.82));
+  return blob && blob.size < arq.size ? new File([blob], "foto.jpg", { type: "image/jpeg" }) : arq;
+}
+login.onsubmit = async e => {
+  e.preventDefault();
+  const { error } = await db.auth.signInWithPassword({ email: email.value, password: senha.value });
+  aviso.textContent = error ? "E-mail ou senha incorretos." : "";
+  if (!error) abrir(true);
+};
+novo.onsubmit = async e => {
+  e.preventDefault();
+  enviar.disabled = true; aviso.textContent = "Enviando…";
+  try {
+    let n = 0;
+    for (const original of arquivos.files) {
+      aviso.textContent = "Enviando " + (++n) + " de " + arquivos.files.length + "…";
+      const arq = await reduzir(original);
+      const caminho = crypto.randomUUID() + "." + arq.name.split(".").pop().toLowerCase();
+      const up = await db.storage.from("midia").upload(caminho, arq);
+      if (up.error) throw up.error;
+      const ins = await db.from("posts").insert({ tipo: tipo.value, titulo: nome.value, data: data.value, caminho });
+      if (ins.error) throw ins.error;
+    }
+    aviso.textContent = "Publicado!"; novo.reset(); data.value = hoje(); previas(); listar();
+  } catch { aviso.textContent = "Falha ao publicar. Confira a internet e o tamanho das imagens."; }
+  enviar.disabled = false;
+};
+sair.onclick = async () => { await db.auth.signOut(); abrir(false); };
+if (db) db.auth.getSession().then(({ data }) => abrir(!!data.session));
+if (LOCAL) aviso.textContent = "Modo de teste: clique em Entrar, sem senha. As fotos ficam só neste navegador.";
+</script>
+</body></html>
