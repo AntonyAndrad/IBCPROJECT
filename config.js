@@ -1,7 +1,7 @@
 // Cole aqui os dados do seu projeto Supabase (Project Settings > API).
 // Use somente a chave "anon / publishable". Nunca coloque a "service_role".
-const SUPABASE_URL = "";
-const SUPABASE_KEY = "";
+const SUPABASE_URL = "https://cmnssyemlodclvaehias.supabase.co";
+const SUPABASE_KEY = "sb_publishable_0xoehhFsW4ShtcjmNxzvew_SnbEM8Uf";
 
 const LOCAL = !(SUPABASE_URL && SUPABASE_KEY);
 const db = LOCAL ? bancoLocal() : SUPABASE_URL && SUPABASE_KEY ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
