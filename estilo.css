@@ -126,3 +126,16 @@ footer a{color:#F5E9D3;text-underline-offset:4px}
 #miniaturas img{width:72px;height:72px;object-fit:cover;border-radius:8px}
 #novo{max-width:640px}#novo .botao{width:100%}
 .grade figure .botao{margin:0 .8rem .8rem}
+
+/* telas largas */
+header,.topo,#atalhos,main,#info,footer{padding-inline:4%}
+.topo .slide img{padding:0;border-radius:0;background:none;filter:none}
+@media(min-width:1000px){
+  .topo{grid-template-columns:1.1fr 1fr;min-height:calc(100vh - 80px)}
+  .topo h1{max-width:14ch;font-size:clamp(3.5rem,5.5vw,7rem)}
+  .topo blockquote{font-size:1.7rem}
+  .topo p{font-size:1.2rem}
+  .carrossel{max-width:min(100%,680px)}
+  #trilho{max-width:100%}
+  .slide{aspect-ratio:auto;height:min(75vh,760px)}
+}
